@@ -1,90 +1,162 @@
 <?php
+// Start session
 session_start();
-require_once 'db.php';
 
-$errors = [];
-$success = '';
+// Database connection
+$conn = new mysqli("localhost", "root", "", "ridenow");
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name  = trim($_POST['name'] ?? '');
-    $email = trim($_POST['email'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
-    $pass  = $_POST['password'] ?? '';
+$message = "";
 
-    if ($name === '' || $email === '' || $pass === '') {
-        $errors[] = 'Name, email and password are required.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $errors[] = 'Enter a valid email.';
+// When register button is clicked
+if (isset($_POST['register'])) {
+    $name = $_POST['name'];
+    $email = $_POST['email'];
+    $mobile = $_POST['mobile'];
+    $password = $_POST['password'];
+
+    $sql = "INSERT INTO users (name, email, password) VALUES ('$name', '$email', '$password')";
+    if ($conn->query($sql) === TRUE) {
+        $message = "✅ Registration Successful! Please Login.";
     } else {
-        // check email exists
-        $stmt = $conn->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
-        $stmt->bind_param('s', $email);
-        $stmt->execute();
-        $stmt->store_result();
-        if ($stmt->num_rows > 0) {
-            $errors[] = 'Email already registered. Please login.';
-        } else {
-            $hash = password_hash($pass, PASSWORD_DEFAULT);
-            $ins = $conn->prepare('INSERT INTO users (name, email, password, phone) VALUES (?, ?, ?, ?)');
-            $ins->bind_param('ssss', $name, $email, $hash, $phone);
-            if ($ins->execute()) {
-                $success = 'Registration successful. You can <a href="login.php">login now</a>.';
-            } else {
-                $errors[] = 'Database error: could not register.';
-            }
-            $ins->close();
-        }
-        $stmt->close();
+        $message = "❌ Error: " . $conn->error;
     }
 }
 ?>
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Register - RideNow</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8">
+  <title>Register | RideNow</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+      background: url('assets/images/bg-ride.jpg') no-repeat center center/cover;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .overlay {
+      background: rgba(0, 0, 0, 0.6);
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .register-box {
+      position: relative;
+      z-index: 2;
+      max-width: 450px;
+      margin: 5% auto;
+      padding: 40px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      backdrop-filter: blur(15px);
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.5);
+      color: #fff;
+      text-align: center;
+    }
+
+    .register-box h2 {
+      color: #ffc107;
+      font-weight: bold;
+      margin-bottom: 20px;
+    }
+
+    .form-control {
+      background: rgba(255, 255, 255, 0.2);
+      border: none;
+      color: white;
+      border-radius: 25px;
+      padding: 12px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .form-control::placeholder {
+      color: #ddd;
+    }
+
+    .btn-register {
+      width: 100%;
+      background: linear-gradient(90deg, #ffcc00, #ff8800);
+      border: none;
+      border-radius: 25px;
+      padding: 12px;
+      font-weight: bold;
+      color: #000;
+      transition: all 0.3s ease;
+    }
+
+    .btn-register:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 20px rgba(255, 204, 0, 0.8);
+    }
+
+    .success-msg {
+      color: #00ff99;
+      font-size: 15px;
+    }
+
+    .error-msg {
+      color: #ff6666;
+      font-size: 15px;
+    }
+
+    .navbar {
+      position: absolute;
+      width: 100%;
+      z-index: 3;
+      background: rgba(0, 0, 0, 0.8);
+    }
+
+    a {
+      color: #ffc107;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
 </head>
 <body>
-<div class="container py-5">
-  <div class="row justify-content-center">
-    <div class="col-md-6">
-      <h3 class="mb-3">Create an account</h3>
 
-      <?php if ($errors): ?>
-        <div class="alert alert-danger">
-          <?php echo implode('<br>', array_map('htmlspecialchars', $errors)); ?>
-        </div>
-      <?php endif; ?>
-
-      <?php if ($success): ?>
-        <div class="alert alert-success"><?php echo $success; ?></div>
-      <?php endif; ?>
-
-      <form method="post" novalidate>
-        <div class="mb-3">
-          <label class="form-label">Full name</label>
-          <input name="name" class="form-control" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Email</label>
-          <input name="email" type="email" class="form-control" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Phone</label>
-          <input name="phone" class="form-control">
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Password</label>
-          <input name="password" type="password" class="form-control" required>
-        </div>
-        <button class="btn btn-primary">Register</button>
-        <a href="login.php" class="btn btn-link">Already have account? Login</a>
-      </form>
+<nav class="navbar navbar-dark p-3 shadow">
+  <div class="container d-flex justify-content-between">
+    <a href="index.php" class="navbar-brand fw-bold text-warning">🚖 RideNow</a>
+    <div>
+      <a href="index.php" class="btn btn-sm btn-outline-warning">Home</a>
+      <a href="login.php" class="btn btn-sm btn-outline-light">Login</a>
     </div>
   </div>
+</nav>
+
+<div class="overlay"></div>
+
+<div class="register-box">
+  <h2>Register to RideNow</h2>
+  <p>Join us and start your ride journey!</p>
+
+  <form method="POST">
+    <input type="text" name="name" class="form-control" placeholder="Full Name" required>
+    <input type="email" name="email" class="form-control" placeholder="Email Address" required>
+    <input type="text" name="mobile" class="form-control" placeholder="Mobile Number (optional)">
+    <input type="password" name="password" class="form-control" placeholder="Create Password" required>
+    <button type="submit" name="register" class="btn-register">Register</button>
+  </form>
+
+  <?php if ($message) { echo "<p class='success-msg'>$message</p>"; } ?>
+
+  <p class="mt-3">Already have an account? <a href="login.php">Login Here</a></p>
 </div>
+
 </body>
 </html>
